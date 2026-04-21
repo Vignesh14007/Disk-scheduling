@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DiskSimOS — Disk Scheduling Simulator</title>
+  <meta name="description" content="Interactive Disk Scheduling Simulator — FCFS, SSTF, SCAN, C-SCAN, LOOK, C-LOOK with animated track visualization and algorithm explainer." />
+  <link rel="stylesheet" href="style.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+</head>
+<body>
+
+  <!-- ─── HEADER ───────────────────────────────────────────────── -->
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="logo">
+        
+        <span class="logo-text">DiskSim<span class="accent">OS</span></span>
+      </div>
+
+      <!-- NAV TABS -->
+      <nav class="nav-tabs" id="main-nav">
+        <button class="nav-tab active" data-view="simulator">⚙ Simulator</button>
+      </nav>
+
+      <p class="tagline">Disk Scheduling Visualizer</p>
+    </div>
+  </header>
+
+  <!-- ─── SIMULATOR VIEW ──────────────────────────────────────── -->
+  <main class="app-main view-simulator" id="view-simulator">
+
+    <!-- INPUT PANEL -->
+    <section class="card input-panel" id="input-panel">
+      <h2 class="card-title">Configuration</h2>
+
+      <div class="form-grid">
+        <div class="field">
+          <label for="queue-size">Queue Size</label>
+          <input type="number" id="queue-size" min="1" max="30" value="8" placeholder="e.g. 8" />
+        </div>
+
+        <div class="field full-width">
+          <label for="disk-queue">Disk Request Sequence <span class="hint">(comma-separated)</span></label>
+          <input type="text" id="disk-queue" value="98, 183, 37, 122, 14, 124, 65, 67" placeholder="e.g. 98, 183, 37, 122, 14, 124, 65, 67" />
+        </div>
+
+        <div class="field">
+          <label for="head-pos">Initial Head Position</label>
+          <input type="number" id="head-pos" min="0" value="53" placeholder="e.g. 53" />
+        </div>
+
+        <div class="field">
+          <label for="max-track">Maximum Track</label>
+          <input type="number" id="max-track" min="1" value="199" placeholder="e.g. 199" />
+        </div>
+
+        <div class="field full-width">
+          <label>Head Direction</label>
+          <div class="toggle-group" id="direction-toggle">
+            <button class="toggle-btn active" id="dir-low" data-dir="low">← Towards 0</button>
+            <button class="toggle-btn" id="dir-high" data-dir="high">Towards Max →</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="action-row">
+        <button class="btn-primary" id="simulate-btn">▶ Start Simulation</button>
+        <button class="btn-ghost" id="random-btn">⚡ Random Input</button>
+        <button class="btn-ghost" id="reset-btn">↺ Reset</button>
+        <!-- speed control removed -->
+      </div>
+    </section>
+
+    <!-- ALGORITHM TABS + VISUALIZATION -->
+    <section class="card viz-panel" id="viz-panel" style="display:none;">
+      <div class="viz-header-row">
+        <div class="algo-tabs" id="algo-tabs">
+          <button class="tab active" data-algo="FCFS">FCFS</button>
+          <button class="tab" data-algo="SSTF">SSTF</button>
+          <button class="tab" data-algo="SCAN">SCAN</button>
+          <button class="tab" data-algo="CSCAN">C-SCAN</button>
+          <button class="tab" data-algo="LOOK">LOOK</button>
+          <button class="tab" data-algo="CLOOK">C-LOOK</button>
+        </div>
+        <div class="viz-controls">
+          <label class="toggle-label" for="labels-toggle">
+            <input type="checkbox" id="labels-toggle" checked />
+            <span>Labels</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="viz-content">
+        <!-- Canvas wrapper with tooltip -->
+        <div class="canvas-wrapper" id="canvas-wrapper">
+          <canvas id="disk-canvas"></canvas>
+          <div class="canvas-tooltip" id="canvas-tooltip"></div>
+        </div>
+
+        <!-- Graph legend -->
+        <div class="graph-legend" id="graph-legend">
+          <div class="legend-item"><span class="legend-dot head-dot"></span>Start Head</div>
+          <div class="legend-item"><span class="legend-dot visited-dot" id="legend-algo-dot"></span><span id="legend-algo-name">FCFS</span> Path</div>
+          <div class="legend-item"><span class="legend-line dashed-line"></span>Pending</div>
+          <div class="legend-item"><span class="legend-dot pulse-dot"></span>Current Head</div>
+        </div>
+
+        <!-- Step Info -->
+        <div class="step-info" id="step-info">
+          <div class="info-item">
+            <span class="info-label">Algorithm</span>
+            <span class="info-value" id="info-algo">—</span>
+          </div>
+          <div class="info-item">
+            <span class="info-label">Current Head</span>
+            <span class="info-value" id="info-head">—</span>
+          </div>
+          <div class="info-item">
+            <span class="info-label">Steps Done</span>
+            <span class="info-value" id="info-steps">—</span>
+          </div>
+          <div class="info-item">
+            <span class="info-label">Total Seek Time</span>
+            <span class="info-value highlight" id="info-seek">—</span>
+          </div>
+        </div>
+
+        <!-- Sequence display -->
+        <div class="sequence-row" id="sequence-row">
+          <span class="seq-label">Order:</span>
+          <div class="seq-steps" id="seq-steps"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- COMPARISON TABLE -->
+    <section class="card compare-panel" id="compare-panel" style="display:none;">
+      <h2 class="card-title">Algorithm Comparison</h2>
+      <div class="table-wrapper">
+        <table class="compare-table" id="compare-table">
+          <thead>
+            <tr>
+              <th>Algorithm</th>
+              <th>Seek Sequence</th>
+              <th>Total Seek</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="compare-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- About Algorithms removed -->
+
+  <!-- ─── FOOTER ────────────────────────────────────────────────── -->
+  <footer class="site-footer">
+    <p>DiskSimOS &mdash; Interactive OS Algorithm Visualizer</p>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>
